@@ -1,0 +1,5 @@
+mission_manager:
+  ros__parameters:
+    order_topic: /order/parsed
+    status_topic: /round2/mission/status
+    status_period: 1.0

@@ -1,0 +1,8 @@
+{
+  "url": "https://github.com/Blake-John/22round2.git",
+  "commit": "689ba7a8eb2ee6262ff12984976e1ae2ded984d3",
+  "local_repository": "/home/jerry/车队/22round2",
+  "package_path": "src/gazebo/smart_car_description",
+  "workspace_link": "src/smart_car_description",
+  "integration": "symbolic_link_to_unmodified_Humble_package"
+}

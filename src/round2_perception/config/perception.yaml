@@ -1,0 +1,8 @@
+sensor_monitor:
+  ros__parameters:
+    image_topic: /camera/image_raw
+    camera_info_topic: /camera/camera_info
+    scan_topic: /scan
+    status_topic: /round2/perception/status
+    stale_timeout: 2.0
+    status_period: 1.0
