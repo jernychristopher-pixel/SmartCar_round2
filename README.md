@@ -1,6 +1,6 @@
 # 二轮参赛工作空间
 
-本工作空间位于 `/home/jerry/车队/22round2-solution`，基于 Ubuntu 22.04、ROS 2 Humble、Gazebo Classic 11。
+本工作空间位于 `/home/jerry/SmartCar/22round2-solution`，基于 Ubuntu 22.04、ROS 2 Humble、Gazebo Classic 11。
 这是开发骨架，尚未实现完整比赛。题目文档位于相邻的 `22round2/docs/`。
 
 ## 目录与职责
@@ -18,7 +18,7 @@
 ## 构建
 
 ```bash
-cd /home/jerry/车队/22round2-solution
+cd /home/jerry/SmartCar/22round2-solution
 bash scripts/build.sh
 ```
 
@@ -30,14 +30,14 @@ bash scripts/build.sh
 只启动三个骨架节点，不开仿真：
 
 ```bash
-source /home/jerry/车队/22round2-solution/scripts/env.bash
+source /home/jerry/SmartCar/22round2-solution/scripts/env.bash
 ros2 launch round2_bringup bringup.launch.py simulation:=false use_sim_time:=false
 ```
 
 启动题目仿真与骨架节点（默认无 GUI）：
 
 ```bash
-bash /home/jerry/车队/22round2-solution/scripts/start_sim.sh
+bash /home/jerry/SmartCar/22round2-solution/scripts/start_sim.sh
 ```
 
 需要 Gazebo 窗口时加 `gui:=true`。同一时刻只运行一套仿真；运行前先退出旧的一轮仿真，或给新终端指定不同的 ROS_DOMAIN_ID 和 GAZEBO_MASTER_URI。
