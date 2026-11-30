@@ -22,7 +22,8 @@ def generate_launch_description():
 
     # Use patched URDF (passes controller config path via xacro arg)
     xacro_file = os.path.join(navigation, 'urdf', 'smart_car.urdf.xacro')
-    controller_config = os.path.join(platform, 'config', 'ackermann_controllers.yaml')
+    # WORKAROUND: Use pure ASCII path to avoid UTF-8 parsing issues in gazebo_ros2_control
+    controller_config = '/tmp/r2config/ackermann_controllers.yaml'
     doc = xacro.process_file(xacro_file, mappings={'controller_config_path': controller_config})
     robot_desc = doc.toxml()
 
