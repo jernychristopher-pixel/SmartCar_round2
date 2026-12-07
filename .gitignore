@@ -8,3 +8,10 @@ __pycache__/
 *.db3
 *.mcap
 /src/smart_car_description
+# Runtime directories used when ROS runs inside the local sandbox.
+/.home/
+/.ros-home/
+/.ros-log/
+
+# Local editor settings (absolute paths)
+/.vscode/
