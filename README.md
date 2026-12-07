@@ -22,6 +22,7 @@
 ├── config/fastdds_udp.xml     沙箱内强制 UDP 的 Fast DDS 配置
 ├── maps/
 │   ├── runs/                  实测地图（每个会话一个目录）
+│   ├── routes/                任务 6 楼内路线验证（CSV/PNG/说明）
 │   └── （语义先验在 src/round2_navigation/maps/）
 ├── docs/
 │   └── mapping.md             建图实验、覆盖率、门洞与 A/B 栋结论
@@ -95,6 +96,8 @@ ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args \
 | `20261207-loop` | 绕南侧建筑 54.8 m | 204.9 m² | 定路线回归，发现低矮道具与转弯里程计问题 |
 | `20261207-explore` | 两轮自主探索共 154.7 m | 429.8 m² | 环路、仓库内部；单轮覆盖约 1/3 |
 | `20261207-door-test` | 门洞感知探索 60.9 m | 248.1 m² | 规划半径降到 0.12 m 后进入 A/C 一带 |
+
+任务 6 的 C 南门 → B 送达点 → A 南门楼内路线已做离线通行性验证（68.0 m，最窄净距 0.14 m），见 [maps/routes/README.md](maps/routes/README.md)。
 
 ## 接口约定
 
