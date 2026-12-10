@@ -26,5 +26,6 @@ setup(
     tests_require=['pytest'],
     entry_points={'console_scripts': [
         'cmd_vel_adapter = round2_navigation.cmd_vel_adapter:main',
+        'dense_mapper = round2_navigation.dense_mapper:main',
     ]},
 )

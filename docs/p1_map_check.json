@@ -1,0 +1,67 @@
+{
+  "gt_boxes": 119,
+  "gt_obstacle_cells": 12932,
+  "legal_m2": 1034.3,
+  "maps": {
+    "20261207-loop": {
+      "size": [
+        567,
+        370
+      ],
+      "resolution": 0.05,
+      "origin": [
+        -7.32,
+        -6.23,
+        0
+      ],
+      "coverage_known": 0.087,
+      "coverage_free": 0.085,
+      "iou_declared": 0.023,
+      "best_shift": [
+        -6.4,
+        -12.8
+      ],
+      "iou_best_shift": 0.042
+    },
+    "20261207-explore": {
+      "size": [
+        767,
+        723
+      ],
+      "resolution": 0.05,
+      "origin": [
+        -18.1,
+        -5.16,
+        0
+      ],
+      "coverage_known": 0.163,
+      "coverage_free": 0.159,
+      "iou_declared": 0.025,
+      "best_shift": [
+        -5.6,
+        -12.6
+      ],
+      "iou_best_shift": 0.048
+    },
+    "20261207-door-test": {
+      "size": [
+        725,
+        661
+      ],
+      "resolution": 0.05,
+      "origin": [
+        -7.66,
+        -5.4,
+        0
+      ],
+      "coverage_known": 0.116,
+      "coverage_free": 0.113,
+      "iou_declared": 0.016,
+      "best_shift": [
+        -5.8,
+        -11.6
+      ],
+      "iou_best_shift": 0.035
+    }
+  }
+}

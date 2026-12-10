@@ -16,6 +16,18 @@ trap 'rm -f -- "$stage/campus.pgm" "$stage/campus.yaml"; rmdir -- "$stage" 2>/de
     --fmt pgm --mode trinary --free 0.18 --occ 0.65 \
     --ros-args -p save_map_timeout:=12.0 -p map_subscribe_transient_local:=true)
 test -s "$stage/campus.yaml" && test -s "$stage/campus.pgm" || exit 1
+# The SLAM map frame starts at the spawn pose. Shift the YAML origin into the
+# site/world frame so the map lines up with campus_map_v2 (P1 requirement).
+python3 - "$stage/campus.yaml" "${MAP_SPAWN_X:--6.0}" "${MAP_SPAWN_Y:--13.0}" <<'PY'
+import sys, yaml
+path, dx, dy = sys.argv[1], float(sys.argv[2]), float(sys.argv[3])
+data = yaml.safe_load(open(path))
+origin = data['origin']
+origin[0] += dx
+origin[1] += dy
+with open(path, 'w') as handle:
+    yaml.safe_dump(data, handle, default_flow_style=None, sort_keys=False)
+PY
 dest="$output_root/${stage##*/.saving-}"
 mv -T -- "$stage" "$dest"
 trap - EXIT

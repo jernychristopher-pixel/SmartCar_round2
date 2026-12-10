@@ -24,7 +24,9 @@ def generate_launch_description():
     xacro_file = os.path.join(navigation, 'urdf', 'smart_car.urdf.xacro')
     # Workspace is on an ASCII-only path, so the package's own config is used
     # directly; no /tmp copy is needed.
-    controller_config = os.path.join(platform, 'config', 'ackermann_controllers.yaml')
+    # Use the workspace copy so the steering wheel order can be corrected
+    # without touching the upstream package.
+    controller_config = os.path.join(navigation, 'config', 'ackermann_controllers_solution.yaml')
     doc = xacro.process_file(xacro_file, mappings={'controller_config_path': controller_config})
     robot_desc = doc.toxml()
 
