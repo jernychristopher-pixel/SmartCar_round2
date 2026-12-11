@@ -68,6 +68,9 @@ class RouteClient(Node):
             '/home/jerry/SmartCar/22round2/src/gazebo/smart_car_description/worlds/'
             'my_ground_plane/materials/textures/campus_map.png')
         self.declare_parameter('lawn_check', True)
+        self.declare_parameter('site_offset', [0.0, 0.0])
+        self.declare_parameter('site_offset_x', 0.0)
+        self.declare_parameter('site_offset_y', 0.0)
         self.declare_parameter('map_resolution', 0.05)
         self.declare_parameter('map_origin', [-30.0, -20.0])
         self.declare_parameter('clearance', 0.18)
@@ -91,6 +94,14 @@ class RouteClient(Node):
         self.path_pub = self.create_publisher(Path, '/route_path', 1)
         self.tf_buffer = tf2_ros.Buffer()
         self.tf_listener = tf2_ros.TransformListener(self.tf_buffer, self)
+        off = self.get_parameter('site_offset').value
+        try:
+            self.offset = (float(off[0]), float(off[1]))
+        except (TypeError, ValueError):
+            self.offset = (0.0, 0.0)
+        self.offset = (self.offset[0] + float(self.get_parameter('site_offset_x').value),
+                       self.offset[1] + float(self.get_parameter('site_offset_y').value))
+        self.get_logger().info(f'site frame offset {self.offset}')
         self.grid = None
         self.lawn = None
         if bool(self.get_parameter('lawn_check').value):
@@ -151,7 +162,8 @@ class RouteClient(Node):
 
     def check_path_lawn(self, path):
         for pose in path.poses:
-            if self.on_lawn(pose.pose.position.x, pose.pose.position.y):
+            if self.on_lawn(pose.pose.position.x + self.offset[0],
+                            pose.pose.position.y + self.offset[1]):
                 self.get_logger().error(
                     f'planned path crosses lawn at ({pose.pose.position.x:.2f}, '
                     f'{pose.pose.position.y:.2f}); refusing to drive')
@@ -255,16 +267,12 @@ class RouteClient(Node):
         deadline = time.monotonic() + 5.0
         while True:
             try:
-                transform = self.tf_buffer.lookup_transform(
-                    self.frame_id, 'base_footprint', Time(),
-                    timeout=Duration(seconds=0.2))
+                x, y, _ = self.pose_site()
                 break
             except Exception:
                 if time.monotonic() > deadline:
                     raise
                 rclpy.spin_once(self, timeout_sec=0.05)
-        x = transform.transform.translation.x
-        y = transform.transform.translation.y
         return int((x - origin[0]) / res), int((y - origin[1]) / res)
 
     def astar_path(self, x, y):
@@ -272,6 +280,12 @@ class RouteClient(Node):
         res = float(self.get_parameter('map_resolution').value)
         start = self.current_cell()
         goal = (int((x - origin[0]) / res), int((y - origin[1]) / res))
+        hs = self.grid.shape
+        ok_start = 0 <= start[1] < hs[0] and 0 <= start[0] < hs[1]
+        ok_goal = 0 <= goal[1] < hs[0] and 0 <= goal[0] < hs[1]
+        self.get_logger().info(
+            f'A* start {start} blocked_start {bool(self.grid[start[1], start[0]]) if ok_start else "oob"} '
+            f'goal {goal} blocked_goal {bool(self.grid[goal[1], goal[0]]) if ok_goal else "oob"}')
         cells = self.astar(start, goal)
         if cells is None:
             return None
@@ -279,6 +293,11 @@ class RouteClient(Node):
         path.header.frame_id = self.frame_id
         path.header.stamp = self.get_clock().now().to_msg()
         points = [(origin[0] + (i + 0.5) * res, origin[1] + (j + 0.5) * res) for i, j in cells]
+        for px, py in points:
+            if self.on_lawn(px, py):
+                self.get_logger().error(
+                    f'planned path crosses lawn at ({px:.2f}, {py:.2f}); refusing to drive')
+                return None
         for index, (px, py) in enumerate(points):
             if index + 1 < len(points):
                 nx, ny = points[index + 1]
@@ -288,7 +307,7 @@ class RouteClient(Node):
             else:
                 nx, ny = px + 1.0, py
             yaw = math.atan2(ny - py, nx - px)
-            path.poses.append(self.pose(px, py, yaw))
+            path.poses.append(self.pose(px - self.offset[0], py - self.offset[1], yaw))
         self.path_pub.publish(path)
         return path
 
@@ -330,7 +349,7 @@ class RouteClient(Node):
         while not result.done():
             rclpy.spin_once(self, timeout_sec=0.05)
             try:
-                x, y, _ = self.pose_map()
+                x, y, _ = self.pose_site()
             except Exception:
                 continue
             if self.on_lawn(x, y):
@@ -356,7 +375,8 @@ class RouteClient(Node):
 
     def creep_path(self, path):
         """Low-speed pure pursuit along a path, used for narrow corridors."""
-        points = [(p.pose.position.x, p.pose.position.y) for p in path.poses]
+        points = [(p.pose.position.x + self.offset[0],
+                   p.pose.position.y + self.offset[1]) for p in path.poses]
         if len(points) < 2:
             return False
         speed = float(self.get_parameter('creep_speed').value)
@@ -368,7 +388,7 @@ class RouteClient(Node):
         index = 0
         while time.monotonic() - start < timeout:
             try:
-                x, y, yaw = self.pose_map()
+                x, y, yaw = self.pose_site()
             except Exception:
                 rclpy.spin_once(self, timeout_sec=0.05)
                 continue
@@ -432,6 +452,10 @@ class RouteClient(Node):
             rclpy.spin_once(self, timeout_sec=0.05)
         self.stop()
 
+    def pose_site(self):
+        x, y, yaw = self.pose_map()
+        return x + self.offset[0], y + self.offset[1], yaw
+
     def door_approach(self):
         """Creep through a 0.9 m door: hold the door centreline, low speed."""
         door = (float(self.get_parameter('door_x').value),
@@ -448,7 +472,7 @@ class RouteClient(Node):
         command = Twist()
         while time.monotonic() - start < timeout:
             try:
-                x, y, yaw = self.pose_map()
+                x, y, yaw = self.pose_site()
             except Exception:
                 rclpy.spin_once(self, timeout_sec=0.05)
                 continue
@@ -488,7 +512,7 @@ class RouteClient(Node):
         for index, (x, y, yaw) in enumerate(waypoints):
             self.get_logger().info(f'waypoint {index + 1}/{len(waypoints)}: ({x:.2f}, {y:.2f})')
             ok = False
-            for attempt in range(3):
+            for attempt in range(6):
                 path = self.plan(x, y, yaw)
                 if path is None:
                     self.get_logger().warn(

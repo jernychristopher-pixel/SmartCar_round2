@@ -97,3 +97,21 @@ world = map + (-6, -13)
 4. 复核官方 IoU 口径（真值来源、是否带容差/膨胀），再据此定最终提交图。
 
 当前候选提交文件：`maps/submission/campus.pgm` + `campus.yaml`。
+
+## 7. 2026-12-11 第二轮（SLAM 定位 + 任务 6 路线建图）
+
+目标：一边用任务 6 路线进楼建图，一边验证 SLAM 定位下的导航。本轮发现并修复了三个基础设施问题：
+
+1. **遗留的静态 TF 占位**：`/home/jerry/SmartCar/assessment/M3` 留下的多个 `static_transform_publisher` 一直在发布 `map->odom = (-6,-13)`，与 SLAM 的 `map->odom` 冲突，导致 controller_server 反复报 “Transform data too old” 并瞬间判定“到达”。已全部清理。
+2. **route client 时间戳**：SLAM 定位下路径位姿必须用 `use_sim_time:=true` 的时钟盖章，否则 TF 报 “too old”；已作为运行参数固化。
+3. **坐标系偏移**：SLAM 的 map 帧以出生点为原点（场地坐标 = map + (-6,-13)）；`nav_route_client` 新增 `site_offset_x/y`，规划/草坪守卫/门模式统一换算到场地坐标。
+
+### 任务 6 实跑进展（SLAM 定位，无任务真值）
+
+- 出生点 → C 门外 `(16.7,-1.0)`：10 个航点、约 40 m，A\*+RPP 全程走完（waypoint 1–10 均有 `path has ... poses`，无迷航）；
+- 门模式推进到 `along -0.95 m`（门前约 0.95 m）后卡住，未穿门；cross 偏差仅 -0.12 m，说明对中没问题，是门前障碍/台阶导致，需要单独排查门洞前地面几何；
+- 本轮建图 `maps/runs/p1-run3` 只跑了约 40 m，覆盖率 21.4%，不作为提交候选。
+
+### 提交候选（保持上一轮）
+
+`maps/submission/campus.pgm` + `campus.yaml`，覆盖率 86.2%，格式合规，IoU 仍未达标。

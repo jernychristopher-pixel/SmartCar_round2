@@ -22,6 +22,6 @@ slam_toolbox:
     enable_interactive_mode: false
     solver_plugin: solver_plugins::CeresSolver
     # More tolerant matching so the small Ackermann drift does not break scans.
-    correlation_search_space_dimension: 0.5
-    loop_search_maximum_distance: 6.0
+    correlation_search_space_dimension: 0.8
+    loop_search_maximum_distance: 20.0
     use_map_saver: false
