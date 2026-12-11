@@ -70,6 +70,7 @@ class RouteClient(Node):
         self.declare_parameter('lawn_check', True)
         self.declare_parameter('site_offset', [0.0, 0.0])
         self.declare_parameter('site_offset_x', 0.0)
+        self.declare_parameter('indoor_rects', '')
         self.declare_parameter('site_offset_y', 0.0)
         self.declare_parameter('map_resolution', 0.05)
         self.declare_parameter('map_origin', [-30.0, -20.0])
@@ -102,6 +103,16 @@ class RouteClient(Node):
         self.offset = (self.offset[0] + float(self.get_parameter('site_offset_x').value),
                        self.offset[1] + float(self.get_parameter('site_offset_y').value))
         self.get_logger().info(f'site frame offset {self.offset}')
+        self.indoor_rects = []
+        raw = str(self.get_parameter('indoor_rects').value)
+        for part in raw.split(';'):
+            vals = [v for v in part.replace(' ', '').split(',') if v]
+            if len(vals) == 4:
+                try:
+                    self.indoor_rects.append(tuple(float(v) for v in vals))
+                except ValueError:
+                    pass
+        self.get_logger().info(f'indoor rects {len(self.indoor_rects)}')
         self.grid = None
         self.lawn = None
         if bool(self.get_parameter('lawn_check').value):
@@ -149,8 +160,14 @@ class RouteClient(Node):
         self.get_logger().info(f'lawn guard armed: {int(lawn.sum())} green cells')
         return lawn
 
+    def in_indoor(self, x, y):
+        for x0, x1, y0, y1 in self.indoor_rects:
+            if x0 <= x <= x1 and y0 <= y <= y1:
+                return True
+        return False
+
     def on_lawn(self, x, y):
-        if self.lawn is None:
+        if self.lawn is None or self.in_indoor(x, y):
             return False
         origin = self.get_parameter('map_origin').value
         res = float(self.get_parameter('map_resolution').value)
