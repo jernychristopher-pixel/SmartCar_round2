@@ -34,12 +34,28 @@ class DenseMapper(Node):
         self.declare_parameter('spawn_y', -13.0)
         self.declare_parameter('max_range', 6.0)
         self.declare_parameter('output_dir', '')
+        self.declare_parameter('init_pgm', '')
+        self.declare_parameter('save_counters', True)
         self.spawn = (self.get_parameter('spawn_x').value,
                       self.get_parameter('spawn_y').value)
         self.max_range = float(self.get_parameter('max_range').value)
         self.free = np.zeros((H, W), np.uint16)
         self.hit = np.zeros((H, W), np.uint16)
         self.steps = np.arange(1, int(self.max_range / RES) + 1) * RES
+        init_pgm = self.get_parameter('init_pgm').value
+        if init_pgm:
+            raw = open(init_pgm, 'rb').read().split(b'\n', 3)
+            iw, ih = map(int, raw[1].split())
+            pixels = np.frombuffer(raw[3], np.uint8)[:iw * ih].reshape(ih, iw)
+            pixels = np.flipud(pixels)
+            if (iw, ih) == (W, H):
+                self.free[pixels == 254] = 2
+                self.hit[pixels == 0] = 2
+                self.get_logger().info(
+                    f'initialised from {init_pgm}: free {int((pixels == 254).sum())} '
+                    f'occupied {int((pixels == 0).sum())}')
+            else:
+                self.get_logger().warn(f'init map size mismatch {iw}x{ih}, ignored')
         self.last_scan = 0.0
         self.scans = 0
         self.tf_fail = 0
@@ -123,6 +139,8 @@ class DenseMapper(Node):
             'image: campus.pgm\nmode: trinary\nresolution: 0.05\n'
             f'origin: [{X0}, {Y0}, 0]\nnegate: 0\n'
             'occupied_thresh: 0.65\nfree_thresh: 0.18\n')
+        if bool(self.get_parameter('save_counters').value):
+            np.savez_compressed(path / 'counters.npz', free=self.free, hit=self.hit)
         response.success = True
         response.message = str(path)
         self.get_logger().info(f'saved dense map to {path}')

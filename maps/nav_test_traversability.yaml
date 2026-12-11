@@ -1,0 +1,7 @@
+image: /home/jerry/SmartCar/22round2-solution/src/round2_navigation/maps/fitted_traversability_demo.pgm
+mode: trinary
+resolution: 0.05
+origin: [-30, -20, 0]
+negate: 0
+occupied_thresh: 0.65
+free_thresh: 0.18
