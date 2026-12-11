@@ -1,0 +1,63 @@
+[INFO] [1796988517.415739288] [dense_mapper]: initialised from /home/jerry/SmartCar/22round2-solution/maps/runs/p1-run/campus.pgm: free 752497 occupied 7267
+[INFO] [1796988517.428178845] [dense_mapper]: dense mapper ready
+[INFO] [1796988540.109491513] [dense_mapper]: scans 100, tf_fail 4
+[INFO] [1796988561.179088604] [dense_mapper]: scans 200, tf_fail 4
+[INFO] [1796988582.363309083] [dense_mapper]: scans 300, tf_fail 4
+[INFO] [1796988602.926979631] [dense_mapper]: scans 400, tf_fail 4
+[INFO] [1796988624.792416341] [dense_mapper]: scans 500, tf_fail 4
+[INFO] [1796988646.142824394] [dense_mapper]: scans 600, tf_fail 4
+[INFO] [1796988667.218074950] [dense_mapper]: scans 700, tf_fail 4
+[INFO] [1796988687.643795208] [dense_mapper]: scans 800, tf_fail 4
+[INFO] [1796988708.375813617] [dense_mapper]: scans 900, tf_fail 4
+[INFO] [1796988728.724777104] [dense_mapper]: scans 1000, tf_fail 4
+[INFO] [1796988749.154409393] [dense_mapper]: scans 1100, tf_fail 4
+[INFO] [1796988769.787006623] [dense_mapper]: scans 1200, tf_fail 4
+[INFO] [1796988790.712635558] [dense_mapper]: scans 1300, tf_fail 4
+[INFO] [1796988811.450240586] [dense_mapper]: scans 1400, tf_fail 4
+[INFO] [1796988832.177301896] [dense_mapper]: scans 1500, tf_fail 4
+[INFO] [1796988852.408320544] [dense_mapper]: scans 1600, tf_fail 4
+[INFO] [1796988873.152235483] [dense_mapper]: scans 1700, tf_fail 4
+[INFO] [1796988893.785221173] [dense_mapper]: scans 1800, tf_fail 4
+[INFO] [1796988914.419929247] [dense_mapper]: scans 1900, tf_fail 4
+[INFO] [1796988935.145686277] [dense_mapper]: scans 2000, tf_fail 4
+[INFO] [1796988955.470992533] [dense_mapper]: scans 2100, tf_fail 4
+[INFO] [1796988975.998165597] [dense_mapper]: scans 2200, tf_fail 4
+[INFO] [1796988996.639117140] [dense_mapper]: scans 2300, tf_fail 4
+[INFO] [1796989017.485569577] [dense_mapper]: scans 2400, tf_fail 4
+[INFO] [1796989038.029921683] [dense_mapper]: scans 2500, tf_fail 4
+[INFO] [1796989058.780944383] [dense_mapper]: scans 2600, tf_fail 4
+[INFO] [1796989079.326008691] [dense_mapper]: scans 2700, tf_fail 4
+[INFO] [1796989100.473836317] [dense_mapper]: scans 2800, tf_fail 4
+[INFO] [1796989121.416627193] [dense_mapper]: scans 2900, tf_fail 4
+[INFO] [1796989141.765979841] [dense_mapper]: scans 3000, tf_fail 4
+[INFO] [1796989162.307498613] [dense_mapper]: scans 3100, tf_fail 4
+[INFO] [1796989183.161321147] [dense_mapper]: scans 3200, tf_fail 4
+[INFO] [1796989184.329608768] [dense_mapper]: saved dense map to /home/jerry/SmartCar/22round2-solution/maps/runs/p1-run2
+[INFO] [1796989203.832132041] [dense_mapper]: scans 3300, tf_fail 4
+[INFO] [1796989224.393518753] [dense_mapper]: scans 3400, tf_fail 4
+[INFO] [1796989245.077027277] [dense_mapper]: scans 3500, tf_fail 4
+[INFO] [1796989265.740642405] [dense_mapper]: scans 3600, tf_fail 4
+[INFO] [1796989286.392834877] [dense_mapper]: scans 3700, tf_fail 4
+[INFO] [1796989306.889343948] [dense_mapper]: scans 3800, tf_fail 4
+[INFO] [1796989327.259961342] [dense_mapper]: scans 3900, tf_fail 4
+[INFO] [1796989347.756446754] [dense_mapper]: scans 4000, tf_fail 4
+[INFO] [1796989368.863042786] [dense_mapper]: scans 4100, tf_fail 4
+[INFO] [1796989389.403775781] [dense_mapper]: scans 4200, tf_fail 4
+[INFO] [1796989410.038920700] [dense_mapper]: scans 4300, tf_fail 4
+[INFO] [1796989430.456453345] [dense_mapper]: scans 4400, tf_fail 4
+Traceback (most recent call last):
+  File "/home/jerry/SmartCar/22round2-solution/install/round2_navigation/lib/round2_navigation/dense_mapper", line 33, in <module>
+    sys.exit(load_entry_point('round2-navigation', 'console_scripts', 'dense_mapper')())
+  File "/home/jerry/SmartCar/22round2-solution/build/round2_navigation/round2_navigation/dense_mapper.py", line 154, in main
+    rclpy.spin(node)
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/__init__.py", line 229, in spin
+    executor.spin_once()
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812, in spin_once
+    self._spin_once_impl(timeout_sec)
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801, in _spin_once_impl
+    handler, entity, node = self.wait_for_ready_callbacks(timeout_sec=timeout_sec)
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784, in wait_for_ready_callbacks
+    return next(self._cb_iter)
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 685, in _wait_for_ready_callbacks
+    raise ExternalShutdownException()
+rclpy.executors.ExternalShutdownException

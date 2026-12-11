@@ -333,6 +333,59 @@ def run_global_mapping(points, poses, iterations=2):
     return poses
 
 
+
+def run_graph_mapping(points, kf_odom, iterations=2, loop_distance=3.0,
+                      loop_gap=40, submap_kfs=16):
+    """Pose-graph pipeline: local scan-to-submap tracking, validated loop
+    closures, sparse optimisation, then re-render."""
+    poses = kf_odom.copy()
+    # --- local tracking pass (drift reduction) ---
+    for _ in range(iterations):
+        for k in range(1, len(points)):
+            lo = max(0, k - submap_kfs)
+            sub = build_submap(points, poses, range(lo, k), poses[k], size=10.0)
+            before = score_at(points[k], sub, poses[k])
+            match, score = csm_match(points[k], sub, poses[k],
+                                     linear=0.25, angular=0.08)
+            if score > 1.15 * max(before, 1.0):
+                poses[k] = match
+    # --- loop closure detection with consistency validation ---
+    edges = []
+    for k in range(1, len(points)):
+        edges.append((k - 1, k, relative(kf_odom[k - 1], kf_odom[k]), 1.0))
+    loops = 0
+    for k in range(loop_gap, len(points)):
+        cands = []
+        for j in range(0, k - loop_gap):
+            d = math.hypot(poses[k][0] - poses[j][0], poses[k][1] - poses[j][1])
+            if d < loop_distance:
+                cands.append((d, j))
+        cands.sort()
+        for _, j in cands[:3]:
+            lo, hi = max(0, j - submap_kfs // 2), min(len(points), j + submap_kfs // 2 + 1)
+            sub = build_submap(points, poses, range(lo, hi), poses[j], size=14.0)
+            before = score_at(points[k], sub, poses[k])
+            match, score = csm_match(points[k], sub, poses[k],
+                                     linear=0.8, angular=0.2)
+            if score < 1.3 * max(before, 1.0) or score < 25.0:
+                continue
+            measured = relative(poses[j], match)
+            predicted = relative(poses[j], poses[k])
+            dt = math.hypot(measured[0] - predicted[0], measured[1] - predicted[1])
+            dr = abs(math.atan2(math.sin(measured[2] - predicted[2]),
+                                math.cos(measured[2] - predicted[2])))
+            if dt > 0.6 or dr > 0.2:
+                continue
+            edges.append((j, k, measured, 3.0))
+            loops += 1
+            break
+    print(f'graph mapping: {loops} loop closures, {len(edges)} edges')
+    if len(edges) > len(points) - 1:
+        poses = optimise(poses, edges)
+        print('pose graph optimised')
+    return poses
+
+
 # ----- main pipeline -------------------------------------------------------
 def score_at(points, submap, pose):
     world = transform_points(points, pose)
@@ -358,7 +411,7 @@ def main():
     parser.add_argument('--iterations', type=int, default=3)
     parser.add_argument('--no-loop', action='store_true')
     parser.add_argument('--no-match', action='store_true')
-    parser.add_argument('--mode', choices=['global', 'posegraph'], default='posegraph')
+    parser.add_argument('--mode', choices=['global', 'posegraph', 'graph2'], default='posegraph')
     args = parser.parse_args()
 
     ranges, angles, odom = load_recording(args.npz)
@@ -370,6 +423,16 @@ def main():
 
     # odom frame is anchored at the spawn pose, so raw odom is a valid guess
     poses = kf_odom.copy()
+    if args.mode == 'graph2' and not args.no_match:
+        poses = run_graph_mapping(points, kf_odom, iterations=max(1, args.iterations))
+        all_poses = np.zeros((n, 3))
+        for s in range(n):
+            k = min(len(kf_idx) - 1, s // args.keyframe)
+            delta = relative(kf_odom[k], odom[s])
+            all_poses[s] = compose(poses[k], delta)
+        render_map(ranges, angles, all_poses, args.out)
+        print(f'wrote map to {args.out}')
+        return
     if args.mode == 'global' and not args.no_match:
         poses = run_global_mapping(points, poses, iterations=max(1, args.iterations))
         all_poses = np.zeros((n, 3))

@@ -1,0 +1,37 @@
+[INFO] [1797003684.505628356] [dense_mapper]: dense mapper ready
+[INFO] [1797003864.834777285] [dense_mapper]: scans 100, tf_fail 518
+[INFO] [1797003886.285071286] [dense_mapper]: scans 200, tf_fail 518
+[INFO] [1797003908.026498875] [dense_mapper]: scans 300, tf_fail 518
+[INFO] [1797003929.869913478] [dense_mapper]: scans 400, tf_fail 518
+[INFO] [1797003951.608869939] [dense_mapper]: scans 500, tf_fail 518
+[INFO] [1797003973.253446944] [dense_mapper]: scans 600, tf_fail 518
+[INFO] [1797003995.293223933] [dense_mapper]: scans 700, tf_fail 518
+[INFO] [1797004017.036292640] [dense_mapper]: scans 800, tf_fail 518
+[INFO] [1797004038.786669714] [dense_mapper]: scans 900, tf_fail 518
+[INFO] [1797004060.630076363] [dense_mapper]: scans 1000, tf_fail 518
+[INFO] [1797004082.871777939] [dense_mapper]: scans 1100, tf_fail 518
+[INFO] [1797004104.517467755] [dense_mapper]: scans 1200, tf_fail 518
+[INFO] [1797004126.270114640] [dense_mapper]: scans 1300, tf_fail 518
+[INFO] [1797004148.229489628] [dense_mapper]: scans 1400, tf_fail 518
+[INFO] [1797004169.107247715] [dense_mapper]: scans 1500, tf_fail 518
+[INFO] [1797004190.066195957] [dense_mapper]: scans 1600, tf_fail 518
+[INFO] [1797004210.935519714] [dense_mapper]: scans 1700, tf_fail 518
+[INFO] [1797004231.709992889] [dense_mapper]: scans 1800, tf_fail 518
+[INFO] [1797004253.476412049] [dense_mapper]: scans 1900, tf_fail 518
+[INFO] [1797004275.025858234] [dense_mapper]: scans 2000, tf_fail 518
+[INFO] [1797004300.809974408] [dense_mapper]: scans 2100, tf_fail 518
+[INFO] [1797004324.061624009] [dense_mapper]: scans 2200, tf_fail 518
+[INFO] [1797004348.998081058] [dense_mapper]: scans 2300, tf_fail 518
+[INFO] [1797004375.699608844] [dense_mapper]: scans 2400, tf_fail 518
+[INFO] [1797004401.524179128] [dense_mapper]: scans 2500, tf_fail 518
+[INFO] [1797004427.863854060] [dense_mapper]: scans 2600, tf_fail 518
+[INFO] [1797004452.563161975] [dense_mapper]: scans 2700, tf_fail 518
+[INFO] [1797004474.818575609] [dense_mapper]: scans 2800, tf_fail 518
+[INFO] [1797004496.897204453] [dense_mapper]: scans 2900, tf_fail 518
+[INFO] [1797004519.404667805] [dense_mapper]: scans 3000, tf_fail 518
+[INFO] [1797004541.795883303] [dense_mapper]: scans 3100, tf_fail 518
+[INFO] [1797004564.980640467] [dense_mapper]: scans 3200, tf_fail 518
+[INFO] [1797004586.658156333] [dense_mapper]: scans 3300, tf_fail 518
+[INFO] [1797004607.535403534] [dense_mapper]: scans 3400, tf_fail 518
+[INFO] [1797004628.271054471] [dense_mapper]: saved dense map to /home/jerry/SmartCar/22round2-solution/maps/runs/p1-clean5
+[INFO] [1797004628.926304141] [dense_mapper]: scans 3500, tf_fail 518
