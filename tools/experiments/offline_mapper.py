@@ -95,6 +95,7 @@ class Submap:
         self.n = n
         self.hits = np.zeros((n, n), np.float32)
         self.free = np.zeros((n, n), np.float32)
+        self.score = np.zeros((n, n), np.float32)
 
     def world_to_cell(self, xy):
         return ((xy[:, 0] - (self.center[0] - self.size / 2)) / self.res,
@@ -249,98 +250,190 @@ def render_map(ranges, angles, poses, out_dir, threshold=(2, 0.4)):
     return image
 
 
+
+# ----- global map scan matching --------------------------------------------
+class GlobalMap:
+    def __init__(self):
+        self.origin = (SITE_X0 - 0.0, SITE_Y0 - 0.0)  # map-frame bounds reused
+        self.w = SITE_W
+        self.h = SITE_H
+        self.hits = np.zeros((self.h, self.w), np.float32)
+        self.free = np.zeros((self.h, self.w), np.float32)
+        self.score = np.zeros((self.h, self.w), np.float32)
+        self.count = 0
+
+    def insert(self, points, pose):
+        world = transform_points(points, pose)
+        i = np.floor((world[:, 0] - self.origin[0]) / RES).astype(int)
+        j = np.floor((world[:, 1] - self.origin[1]) / RES).astype(int)
+        ok = (i >= 0) & (i < self.w) & (j >= 0) & (j < self.h)
+        np.add.at(self.hits, (j[ok], i[ok]), 1.0)
+        # free space along beams (subsampled, vectorised per scan)
+        sx, sy, _ = pose
+        for k in range(0, len(points), 2):
+            dx = world[k, 0] - sx
+            dy = world[k, 1] - sy
+            steps = max(1, int(np.hypot(dx, dy) / 0.1))
+            t = np.linspace(0.0, 0.9, steps)
+            xs = sx + dx * t
+            ys = sy + dy * t
+            ii = np.floor((xs - self.origin[0]) / RES).astype(int)
+            jj = np.floor((ys - self.origin[1]) / RES).astype(int)
+            ok2 = (ii >= 0) & (ii < self.w) & (jj >= 0) & (jj < self.h)
+            np.add.at(self.free, (jj[ok2], ii[ok2]), 1.0)
+        self.count += 1
+
+    def refresh(self):
+        score = self.hits - 0.1 * self.free
+        self.score = gaussian_filter(np.maximum(score, 0.0), sigma=1.0)
+
+    def crop(self, center, size=14.0):
+        sub = Submap(center, size=size)
+        x0 = int((center[0] - size / 2 - self.origin[0]) / RES)
+        y0 = int((center[1] - size / 2 - self.origin[1]) / RES)
+        n = sub.n
+        xs0, ys0 = max(0, x0), max(0, y0)
+        xs1, ys1 = min(self.w, x0 + n), min(self.h, y0 + n)
+        if xs1 > xs0 and ys1 > ys0:
+            sub.score[ys0 - y0:ys1 - y0, xs0 - x0:xs1 - x0] = \
+                self.score[ys0:ys1, xs0:xs1]
+            sub.hits[ys0 - y0:ys1 - y0, xs0 - x0:xs1 - x0] = \
+                self.hits[ys0:ys1, xs0:xs1]
+        return sub
+
+
+def run_global_mapping(points, poses, iterations=2):
+    gmap = GlobalMap()
+    for it in range(iterations):
+        gmap.hits[:] = 0.0
+        gmap.free[:] = 0.0
+        gmap.count = 0
+        # first keyframe fixes the map frame
+        gmap.insert(points[0], poses[0])
+        gmap.refresh()
+        lin = 0.25 if it == 0 else 0.10
+        ang = 0.08 if it == 0 else 0.03
+        for k in range(1, len(points)):
+            sub = gmap.crop((poses[k][0], poses[k][1]), size=14.0)
+            match, score = csm_match(points[k], sub, poses[k],
+                                     linear=lin, angular=ang)
+            poses[k] = match
+            gmap.insert(points[k], match)
+            if k % 5 == 0:
+                gmap.refresh()
+        gmap.refresh()
+        print(f'global mapping iteration {it} done ({gmap.count} scans)')
+    return poses
+
+
 # ----- main pipeline -------------------------------------------------------
+def score_at(points, submap, pose):
+    world = transform_points(points, pose)
+    return float(submap.sample(world).sum())
+
+
+def build_submap(points, poses, indices, center, size=10.0):
+    submap = Submap((center[0], center[1]), size=size)
+    for j in indices:
+        submap.add_scan(points[j], poses[j])
+    submap.finish()
+    return submap
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--npz', required=True)
     parser.add_argument('--out', required=True)
     parser.add_argument('--keyframe', type=int, default=10)
-    parser.add_argument('--submap-keyframes', type=int, default=15)
-    parser.add_argument('--loop-distance', type=float, default=2.5)
-    parser.add_argument('--loop-gap', type=int, default=40)
+    parser.add_argument('--submap-keyframes', type=int, default=20)
+    parser.add_argument('--loop-distance', type=float, default=3.0)
+    parser.add_argument('--loop-gap', type=int, default=30)
+    parser.add_argument('--iterations', type=int, default=3)
     parser.add_argument('--no-loop', action='store_true')
+    parser.add_argument('--no-match', action='store_true')
+    parser.add_argument('--mode', choices=['global', 'posegraph'], default='posegraph')
     args = parser.parse_args()
 
     ranges, angles, odom = load_recording(args.npz)
     n = len(ranges)
-    print(f'loaded {n} scans')
     kf_idx = list(range(0, n, args.keyframe))
     points = [scan_points(ranges[i], angles) for i in kf_idx]
-    kf_odom = odom[kf_idx]
-    print(f'keyframes {len(kf_idx)}')
+    kf_odom = odom[kf_idx].copy()
+    print(f'loaded {n} scans, {len(kf_idx)} keyframes')
 
-    # Odom frame is anchored at the spawn pose (known site coordinate), so the
-    # raw odom poses are already a valid map-frame initial guess.
+    # odom frame is anchored at the spawn pose, so raw odom is a valid guess
     poses = kf_odom.copy()
+    if args.mode == 'global' and not args.no_match:
+        poses = run_global_mapping(points, poses, iterations=max(1, args.iterations))
+        all_poses = np.zeros((n, 3))
+        for s in range(n):
+            k = min(len(kf_idx) - 1, s // args.keyframe)
+            delta = relative(kf_odom[k], odom[s])
+            all_poses[s] = compose(poses[k], delta)
+        render_map(ranges, angles, all_poses, args.out)
+        print(f'wrote map to {args.out}')
+        return
+    if args.no_match:
+        args.iterations = 0
 
-    # sequential scan-to-submap refinement
-    for k in range(1, len(kf_idx)):
-        lo = max(0, k - args.submap_keyframes)
-        recent = range(lo, k)
-        submap = Submap((poses[k][0], poses[k][1]), size=10.0)
-        for j in recent:
-            submap.add_scan(points[j], poses[j])
-        submap.finish()
-        match, score = csm_match(points[k], submap, poses[k], linear=0.20, angular=0.06)
-        poses[k] = match
-        if k % 50 == 0:
-            print(f'  matched {k}/{len(kf_idx)} score {score:.1f}')
-    # rebuild submap each time because poses shifted; repeat one more pass
-    for k in range(1, len(kf_idx)):
-        lo = max(0, k - args.submap_keyframes)
-        submap = Submap((poses[k][0], poses[k][1]), size=10.0)
-        for j in range(lo, k):
-            submap.add_scan(points[j], poses[j])
-        submap.finish()
-        match, score = csm_match(points[k], submap, poses[k], linear=0.10, angular=0.03)
-        poses[k] = match
+    scan_edges = []
+    for iteration in range(max(1, args.iterations)):
+        search_lin = 0.30 if iteration == 0 else 0.12
+        search_ang = 0.10 if iteration == 0 else 0.04
+        scan_edges = []
+        for k in range(1, len(kf_idx)):
+            lo = max(0, k - args.submap_keyframes)
+            submap = build_submap(points, poses, range(lo, k), poses[k], size=10.0)
+            before = score_at(points[k], submap, poses[k])
+            match, score = csm_match(points[k], submap, poses[k],
+                                     linear=search_lin, angular=search_ang)
+            if score >= before:
+                poses[k] = match
+            scan_edges.append((k - 1, k, relative(poses[k - 1], poses[k]), 2.0))
+        print(f'iteration {iteration}: sequential matching done')
+    if args.no_match:
+        scan_edges = [(k - 1, k, relative(kf_odom[k - 1], kf_odom[k]), 1.0)
+                      for k in range(1, len(kf_idx))]
 
-    edges = []
-    for k in range(1, len(kf_idx)):
-        m = relative(kf_odom[k - 1], kf_odom[k])
-        edges.append((k - 1, k, m, 1.0))
+    edges = list(scan_edges)
     loops = 0
-    if not args.no_loop:
+    if not args.no_loop and not args.no_match:
+        from scipy.spatial import cKDTree
+        tree = cKDTree(poses[:, :2])
         for k in range(args.loop_gap, len(kf_idx)):
+            if k % 2:
+                continue
+            cand = tree.query_ball_point(poses[k, :2], args.loop_distance)
+            cand = [j for j in cand if j < k - args.loop_gap]
+            if not cand:
+                continue
+            cand = sorted(cand, key=lambda j: np.hypot(*(poses[k, :2] - poses[j, :2])))[:3]
             best = None
-            for j in range(0, k - args.loop_gap):
-                if np.hypot(poses[k][0] - poses[j][0], poses[k][1] - poses[j][1]) > args.loop_distance:
-                    continue
-                submap = Submap((poses[j][0], poses[j][1]), size=12.0)
-                for jj in range(max(0, j - 10), min(len(kf_idx), j + 11)):
-                    submap.add_scan(points[jj], poses[jj])
-                submap.finish()
+            for j in cand:
+                lo = max(0, j - 8)
+                hi = min(len(kf_idx), j + 9)
+                submap = build_submap(points, poses, range(lo, hi), poses[j], size=14.0)
+                before = score_at(points[k], submap, poses[k])
                 match, score = csm_match(points[k], submap, poses[k],
-                                         linear=0.40, angular=0.10)
-                if best is None or score > best[1]:
-                    best = (match, score, j)
+                                         linear=0.70, angular=0.15)
+                if score > 1.3 * max(before, 1.0) and score > 25.0:
+                    if best is None or score > best[1]:
+                        best = (match, score, j)
             if best is not None:
                 match, score, j = best
-                shift = np.hypot(match[0] - poses[k][0], match[1] - poses[k][1])
-                if shift < 0.5:
-                    m = relative(invert(poses[j]), poses[k])
-                    edges.append((j, k, m, 2.0))
-                    loops += 1
-    print(f'loop constraints {loops}')
+                edges.append((j, k, relative(poses[j], match), 3.0))
+                loops += 1
+        print(f'loop constraints {loops}')
 
-    if loops:
+    if edges:
         poses = optimise(poses, edges)
         print('pose graph optimised')
 
-    # per-scan poses: interpolate between keyframes in odom space
     all_poses = np.zeros((n, 3))
     for s in range(n):
         k = min(len(kf_idx) - 1, s // args.keyframe)
-        k0 = kf_idx[k]
-        if k + 1 < len(kf_idx):
-            k1 = kf_idx[k + 1]
-            w = (s - k0) / max(1, (k1 - k0))
-            base = poses[k]
-            delta = relative(kf_odom[k], odom[s])
-            all_poses[s] = compose(base, delta)
-        else:
-            delta = relative(kf_odom[k], odom[s])
-            all_poses[s] = compose(poses[k], delta)
+        delta = relative(kf_odom[k], odom[s])
+        all_poses[s] = compose(poses[k], delta)
 
     render_map(ranges, angles, all_poses, args.out)
     print(f'wrote map to {args.out}')
