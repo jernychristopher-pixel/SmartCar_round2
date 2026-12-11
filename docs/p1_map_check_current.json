@@ -1,17 +1,19 @@
 {
-  "date": "2026-12-11",
-  "map": "maps/runs/p1-run2 (copy: maps/submission)",
-  "size": [1200, 800],
-  "resolution": 0.05,
-  "origin": [-30.0, -20.0, 0.0],
-  "mode": "trinary",
-  "coverage_known_legal": 0.862,
-  "free_legal": 0.851,
-  "occupied_cells": 9043,
-  "gt_cells_world_all": 30078,
-  "gt_cells_walls_only": 12932,
-  "iou_walls_tol_0.2": 0.203,
-  "iou_walls_tol_0.3": 0.247,
-  "iou_all_tol_0.2": 0.114,
-  "note": "coverage target met; IoU target not met, see docs/p1_map_check.md section 6"
+ "coverage": 0.9122,
+ "resolution": 0.05,
+ "origin": [
+  -30.0,
+  -20.0,
+  0.0
+ ],
+ "width": 1200,
+ "height": 800,
+ "walls_iou_tol0.1": 0.1457,
+ "all_iou_tol0.1": 0.1182,
+ "walls_iou_tol0.2": 0.2235,
+ "all_iou_tol0.2": 0.1858,
+ "walls_iou_tol0.3": 0.2698,
+ "all_iou_tol0.3": 0.236,
+ "walls_iou_tol0.5": 0.4061,
+ "all_iou_tol0.5": 0.3976
 }

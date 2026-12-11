@@ -60,6 +60,8 @@ def main():
     parser.add_argument('--speed', type=float, default=0.26)
     parser.add_argument('--guard', type=float, default=0.30)
     parser.add_argument('--max-attempts', type=int, default=30)
+    parser.add_argument('--waypoints', default='')
+    parser.add_argument('--block-rect', default='')
     args = parser.parse_args()
 
     block = Path(args.block_file)
@@ -70,6 +72,10 @@ def main():
         plan_cmd = [sys.executable, 'tools/experiments/plan_clean_route.py',
                     '--preset', args.preset, '--out', args.route,
                     '--block-file', str(block), '--clearance', '0.22']
+        if args.waypoints:
+            plan_cmd += ['--waypoints=' + args.waypoints]
+        if args.block_rect:
+            plan_cmd += ['--block-rect=' + args.block_rect]
         if args.dense_pgm and Path(args.dense_pgm).exists():
             plan_cmd += ['--dense-pgm', args.dense_pgm]
         if run(plan_cmd, timeout=120) != 0:
@@ -77,6 +83,10 @@ def main():
             plan_cmd = [sys.executable, 'tools/experiments/plan_clean_route.py',
                         '--preset', args.preset, '--out', args.route,
                         '--block-file', str(block), '--clearance', '0.22']
+            if args.waypoints:
+                plan_cmd += ['--waypoints=' + args.waypoints]
+            if args.block_rect:
+                plan_cmd += ['--block-rect=' + args.block_rect]
             if run(plan_cmd, timeout=120) != 0:
                 print('planning failed', flush=True)
                 return 1

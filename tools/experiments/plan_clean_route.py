@@ -26,6 +26,14 @@ LOOP = [
 ]
 
 
+WAREHOUSE = [
+    (-19.5, -14.5), (-13, -14), (-12.5, -11), (-12.5, -8), (-12.5, -5),
+    (-12.5, -2), (-13.5, -1), (-15, -2.5), (-18, -3.5), (-21, -4.5),
+    (-24, -5), (-24.5, -8), (-24.5, -11), (-24.5, -14), (-22, -14.5),
+    (-19.5, -14.5),
+]
+
+
 INNER = [
     (-6, -7), (0, -8), (6, -8), (12, 0), (0, 6), (-9, 2), (-10, -3), (-6, -7),
 ]
@@ -114,10 +122,12 @@ def astar(plan, start, goal):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--out', default='maps/routes/clean_loop.csv')
-    parser.add_argument('--preset', choices=['outer', 'inner'], default='outer')
+    parser.add_argument('--preset', choices=['outer', 'inner', 'warehouse'], default='outer')
+    parser.add_argument('--waypoints', default='')
     parser.add_argument('--clearance', type=float, default=0.20)
     parser.add_argument('--block-file', default='')
     parser.add_argument('--dense-pgm', default='')
+    parser.add_argument('--block-rect', default='', help='x0,y0,x1,y1')
     args = parser.parse_args()
     legal = load_mask()
     from scipy.ndimage import label
@@ -156,6 +166,14 @@ def main():
                     if 0 <= i < W and 0 <= j < H:
                         legal[j, i] = False
             print(f'  extra block at ({bx:.1f},{by:.1f}) r={br:.2f}')
+    if args.block_rect:
+        x0, y0, x1, y1 = [float(v) for v in args.block_rect.replace(';', ',').split(',')]
+        i0 = max(0, int((x0 - X0) / RES))
+        i1 = min(W, int((x1 - X0) / RES))
+        j0 = max(0, int((y0 - Y0) / RES))
+        j1 = min(H, int((y1 - Y0) / RES))
+        legal[j0:j1, i0:i1] = False
+        print(f'  blocked rect ({x0},{y0})-({x1},{y1})')
     # physical obstacles observed by dense_mapper (walls / curbs)
     if args.dense_pgm and Path(args.dense_pgm).exists():
         from PIL import Image
@@ -168,7 +186,20 @@ def main():
         legal = legal & ~occ[:H, :W]
         print(f'  dense obstacles blocked {int((~legal).sum())} cells')
     plan = inflate(legal, max(1, int(round(args.clearance / RES))))
-    waypoints = LOOP if args.preset == 'outer' else INNER
+    if args.waypoints:
+        waypoints = []
+        for pair in args.waypoints.split(';'):
+            pair = pair.strip()
+            if not pair:
+                continue
+            x, y = pair.split(',')
+            waypoints.append((float(x), float(y)))
+    elif args.preset == 'outer':
+        waypoints = LOOP
+    elif args.preset == 'inner':
+        waypoints = INNER
+    else:
+        waypoints = WAREHOUSE
     cells = []
     for x, y in waypoints:
         i, j = snap(plan, x, y)

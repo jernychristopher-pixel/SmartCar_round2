@@ -14,14 +14,14 @@
         -6.23,
         0
       ],
-      "coverage_known": 0.087,
-      "coverage_free": 0.085,
-      "iou_declared": 0.023,
+      "coverage_known": 0.088,
+      "coverage_free": 0.086,
+      "iou_declared": 0.022,
       "best_shift": [
         -6.4,
-        -12.8
+        -12.6
       ],
-      "iou_best_shift": 0.042
+      "iou_best_shift": 0.04
     },
     "20261207-explore": {
       "size": [
@@ -34,14 +34,14 @@
         -5.16,
         0
       ],
-      "coverage_known": 0.163,
-      "coverage_free": 0.159,
-      "iou_declared": 0.025,
+      "coverage_known": 0.209,
+      "coverage_free": 0.203,
+      "iou_declared": 0.029,
       "best_shift": [
         -5.6,
         -12.6
       ],
-      "iou_best_shift": 0.048
+      "iou_best_shift": 0.05
     },
     "20261207-door-test": {
       "size": [
@@ -54,14 +54,14 @@
         -5.4,
         0
       ],
-      "coverage_known": 0.116,
-      "coverage_free": 0.113,
-      "iou_declared": 0.016,
+      "coverage_known": 0.169,
+      "coverage_free": 0.164,
+      "iou_declared": 0.019,
       "best_shift": [
-        -5.8,
-        -11.6
+        -5.6,
+        -11.4
       ],
-      "iou_best_shift": 0.035
+      "iou_best_shift": 0.044
     }
   }
 }
