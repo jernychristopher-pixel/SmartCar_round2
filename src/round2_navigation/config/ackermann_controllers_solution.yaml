@@ -29,7 +29,7 @@ ackermann_steering_controller:
     rear_wheels_radius: 0.05
 
     # 阿克曼几何参数
-    wheelbase: 0.28
+    wheelbase: 0.287
     traction_track_width: 0.18
     steering_track_width: 0.18
     traction_wheels_radius: 0.05
