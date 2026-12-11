@@ -303,26 +303,33 @@ class GlobalMap:
 
 
 def run_global_mapping(points, poses, iterations=2):
+    """Scan-to-map matching; wide re-localisation search where the map exists,
+    odometry fallback in unexplored areas."""
     gmap = GlobalMap()
     for it in range(iterations):
         gmap.hits[:] = 0.0
         gmap.free[:] = 0.0
         gmap.count = 0
-        # first keyframe fixes the map frame
         gmap.insert(points[0], poses[0])
         gmap.refresh()
-        lin = 0.25 if it == 0 else 0.10
-        ang = 0.08 if it == 0 else 0.03
+        lin = 0.60 if it == 0 else 0.25
+        ang = 0.18 if it == 0 else 0.08
+        matched = 0
         for k in range(1, len(points)):
             sub = gmap.crop((poses[k][0], poses[k][1]), size=14.0)
-            match, score = csm_match(points[k], sub, poses[k],
-                                     linear=lin, angular=ang)
-            poses[k] = match
-            gmap.insert(points[k], match)
-            if k % 5 == 0:
+            local = float(sub.hits.sum())
+            if local > 40.0:
+                before = score_at(points[k], sub, poses[k])
+                match, score = csm_match(points[k], sub, poses[k],
+                                         linear=lin, angular=ang)
+                if score > 1.25 * max(before, 1.0):
+                    poses[k] = match
+                    matched += 1
+            gmap.insert(points[k], poses[k])
+            if gmap.count % 8 == 0:
                 gmap.refresh()
         gmap.refresh()
-        print(f'global mapping iteration {it} done ({gmap.count} scans)')
+        print(f'global mapping iteration {it}: {matched} re-localisations')
     return poses
 
 

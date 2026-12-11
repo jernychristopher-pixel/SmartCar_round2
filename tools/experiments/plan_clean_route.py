@@ -16,11 +16,13 @@ import numpy as np
 RES, X0, Y0, W, H = 0.05, -30.0, -20.0, 1200, 800
 
 LOOP = [
-    (-6, -17), (0, -17), (8, -17), (14, -15), (19, -13), (23, -10),
-    (26, -5), (27, 2), (26, 9), (23, 14), (19, 16), (13, 17.5),
-    (6, 18), (0, 18), (-7, 18), (-14, 17), (-20, 15), (-24, 12),
-    (-27, 7), (-28, 1), (-27, -6), (-25, -11), (-21, -15), (-16, -16.5),
-    (-10, -17), (-6, -17),
+    (-6, -17), (0, -17), (8, -17), (12.5, -16), (13.2, -13), (13.2, -8),
+    (13.3, -4), (14.5, -2), (18, -2.5), (22, -2), (25, -1.5), (26.5, 0),
+    (27, 3), (27, 7), (27, 11), (26.5, 14.5), (24, 16.5), (20, 17.5),
+    (15, 17.5), (8, 18), (0, 18), (-8, 18), (-16, 17.5), (-22, 16.5),
+    (-25.5, 14.5), (-27.5, 10), (-28, 5), (-28, 0), (-27.5, -5),
+    (-27, -9), (-26, -13), (-24, -15.5), (-20, -16.5), (-16, -17),
+    (-12, -17), (-8, -17), (-6, -17),
 ]
 
 
@@ -59,10 +61,11 @@ def load_mask():
 
 
 def inflate(mask, cells):
+    """Erode the free-space mask so the route keeps `cells` clearance."""
     yy, xx = np.mgrid[-cells:cells + 1, -cells:cells + 1]
     st = (xx * xx + yy * yy) <= cells * cells
     from scipy.ndimage import binary_dilation
-    return binary_dilation(mask, structure=st)
+    return mask & ~binary_dilation(~mask, structure=st)
 
 
 def snap(legal, x, y, max_r=260):
@@ -113,6 +116,8 @@ def main():
     parser.add_argument('--out', default='maps/routes/clean_loop.csv')
     parser.add_argument('--preset', choices=['outer', 'inner'], default='outer')
     parser.add_argument('--clearance', type=float, default=0.20)
+    parser.add_argument('--block-file', default='')
+    parser.add_argument('--dense-pgm', default='')
     args = parser.parse_args()
     legal = load_mask()
     from scipy.ndimage import label
@@ -120,6 +125,7 @@ def main():
     sizes = np.bincount(lab.ravel())
     sizes[0] = 0
     legal = lab == int(np.argmax(sizes))
+    blocked = 0
     for hx, hy in hazard_circles():
         ci, cj = int((hx - X0) / RES), int((hy - Y0) / RES)
         r = int(round(0.55 / RES))
@@ -129,11 +135,39 @@ def main():
                     continue
                 i, j = ci + di, cj + dj
                 if 0 <= i < W and 0 <= j < H and legal[j, i]:
-                    print(f'  hazard at ({hx:.1f},{hy:.1f}) blocks ({X0 + (i + 0.5) * RES:.1f},{Y0 + (j + 0.5) * RES:.1f})')
-                if 0 <= i < W and 0 <= j < H:
                     legal[j, i] = False
+                    blocked += 1
+    print(f'  low obstacles block {blocked} cells')
+    # additional blocked circles (stuck points, extra hazards)
+    if args.block_file and Path(args.block_file).exists():
+        for line in Path(args.block_file).read_text().splitlines():
+            parts = [p for p in line.replace(',', ' ').split() if p]
+            if len(parts) < 2:
+                continue
+            bx, by = float(parts[0]), float(parts[1])
+            br = float(parts[2]) if len(parts) > 2 else 0.6
+            ci, cj = int((bx - X0) / RES), int((by - Y0) / RES)
+            r = int(round(br / RES))
+            for dj in range(-r, r + 1):
+                for di in range(-r, r + 1):
+                    if di * di + dj * dj > r * r:
+                        continue
+                    i, j = ci + di, cj + dj
+                    if 0 <= i < W and 0 <= j < H:
+                        legal[j, i] = False
+            print(f'  extra block at ({bx:.1f},{by:.1f}) r={br:.2f}')
+    # physical obstacles observed by dense_mapper (walls / curbs)
+    if args.dense_pgm and Path(args.dense_pgm).exists():
+        from PIL import Image
+        img = np.asarray(Image.open(args.dense_pgm))
+        img = np.flipud(img)
+        occ = img < 50
+        from scipy.ndimage import binary_dilation
+        occ = binary_dilation(occ, iterations=2)
+        h2, w2 = occ.shape
+        legal = legal & ~occ[:H, :W]
+        print(f'  dense obstacles blocked {int((~legal).sum())} cells')
     plan = inflate(legal, max(1, int(round(args.clearance / RES))))
-    plan &= legal | inflate(legal, 1)
     waypoints = LOOP if args.preset == 'outer' else INNER
     cells = []
     for x, y in waypoints:

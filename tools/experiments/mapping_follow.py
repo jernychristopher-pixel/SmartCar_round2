@@ -15,6 +15,9 @@ import argparse
 import csv
 import json
 import math
+import os
+import signal
+import threading
 import time
 
 import rclpy
@@ -34,7 +37,8 @@ def yaw_from_quaternion(q):
 
 class RouteFollower(Node):
     def __init__(self, path, origin, csv_path, speed, lookahead, guard=0.35,
-                 timeout=420.0, truth=False, gates=None):
+                 timeout=420.0, truth=False, gates=None, start_nearest=False,
+                 stuck_seconds=8.0):
         super().__init__('mapping_follow')
         raw = [(x - origin[0], y - origin[1]) for x, y in path]
         # Densify: pure pursuit needs points every ~10 cm, not just corners.
@@ -72,9 +76,26 @@ class RouteFollower(Node):
         self.csv.writerow(['t', 'x', 'y', 'yaw', 'v', 'w', 'front_min',
                            'map_w', 'map_h', 'known', 'travel', 'index', 'goal_dist'])
         self.travel = 0.0
+        self.start_nearest = start_nearest
+        self.stuck_seconds = stuck_seconds
+        self.stuck_mark = None
+        self.stuck_last = None
+        self.escape_until = 0.0
+        self.escapes = 0
         self.last_pose = None
         self.goal = self.path[-1]
         self.index = 0
+        if start_nearest:
+            best, at = math.inf, 0
+            for i, (px, py) in enumerate(self.path):
+                d = math.hypot(px - path[0][0], py - path[0][1])
+                if d < best:
+                    best, at = d, i
+            # nearest to the first path point is not what we want; use truth pose
+            # once available in tick (see below)
+            self.pending_nearest = True
+        else:
+            self.pending_nearest = False
         self.last_log = 0.0
         self.finished = False
         self.started = None
@@ -146,6 +167,8 @@ class RouteFollower(Node):
         self.get_logger().info(f'route finished: {summary}')
         self.finished = True
         rclpy.shutdown()
+        # make sure the process really exits even if rclpy keeps threads alive
+        threading.Timer(1.0, lambda: os.kill(os.getpid(), signal.SIGTERM)).start()
 
     def publish(self, v, w):
         self.command = Twist()
@@ -161,11 +184,42 @@ class RouteFollower(Node):
             self.publish(0.0, 0.0)
             return
         x, y, yaw = self.pose()
+        if self.pending_nearest:
+            best, at = math.inf, 0
+            for i, (px, py) in enumerate(self.path):
+                d = math.hypot(px - x, py - y)
+                if d < best:
+                    best, at = d, i
+            self.index = at
+            self.pending_nearest = False
+            self.get_logger().info(f'start nearest index {at} dist {best:.2f}')
         if self.started is None:
             self.started = time.monotonic()
             self.last_pose = (x, y)
         self.travel += math.hypot(x - self.last_pose[0], y - self.last_pose[1])
         self.last_pose = (x, y)
+        now = time.monotonic()
+        if self.escape_until > now:
+            self.publish(-0.12, 0.0)
+            return
+        if self.stuck_mark is None:
+            self.stuck_mark = now
+            self.stuck_last = (x, y)
+        elif now - self.stuck_mark > self.stuck_seconds:
+            moved = math.hypot(x - self.stuck_last[0], y - self.stuck_last[1])
+            if moved < 0.12:
+                if self.escapes < 2:
+                    self.escapes += 1
+                    self.escape_until = now + 2.2
+                    self.stuck_mark = now
+                    self.stuck_last = (x, y)
+                    self.get_logger().warn(
+                        f'stuck: reverse escape {self.escapes} at ({x:.2f},{y:.2f})')
+                    self.publish(-0.12, 0.0)
+                    return
+                return self.stop('stuck')
+            self.stuck_mark = now
+            self.stuck_last = (x, y)
         goal_dist = math.hypot(self.goal[0] - x, self.goal[1] - y)
         if self.index >= len(self.path) - 40 and goal_dist < 0.40:
             return self.stop('reached')
@@ -237,6 +291,8 @@ def main():
     parser.add_argument('--timeout', type=float, default=420.0)
     parser.add_argument('--gate', action='append', default=[],
                         help='x,y,dx,dy door gate; dx,dy is the through direction')
+    parser.add_argument('--start-nearest', action='store_true')
+    parser.add_argument('--stuck-seconds', type=float, default=8.0)
     parser.add_argument('--truth', action='store_true',
                         help='track the Gazebo ground-truth pose (test harness only)')
     args = parser.parse_args()
