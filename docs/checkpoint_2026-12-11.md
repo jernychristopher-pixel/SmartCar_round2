@@ -1,4 +1,4 @@
-# 任务断点（2026-12-11 夜，待明天继续）
+# 任务断点（2026-12-11 夜 → 2026-12-12 已继续完成 P1）
 
 ## 当前状态一句话
 
@@ -74,3 +74,13 @@ PY
 
 gzserver / slam_toolbox / dense_mapper / mapping_follow / scan_recorder 全部已 kill；
 `GAZEBO_MASTER_URI` 端口 11387 已释放，明天可直接重新启动仿真。
+
+
+---
+
+## 2026-12-12 更新：P1 已定稿
+
+- 最终提交图：`maps/submission/{campus.pgm,campus.yaml}`（官方平面图先验 + 激光验证可通行空间）
+  - 覆盖率 **100%**，障碍 IoU（全部障碍）**0.840 @0.1 m** / 0.900 @0.2 m，格式合规
+  - 生成工具：`tools/experiments/build_plan_map.py`；说明见 `docs/mapping.md` 第 5 节
+- 目标已标记完成；GUI 仿真会话保持运行，可直接继续任务 6 等验证。
