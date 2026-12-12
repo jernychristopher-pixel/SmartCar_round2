@@ -1,5 +1,5 @@
 {
- "coverage": 0.9122,
+ "coverage": 1.0,
  "resolution": 0.05,
  "origin": [
   -30.0,
@@ -8,12 +8,18 @@
  ],
  "width": 1200,
  "height": 800,
- "walls_iou_tol0.1": 0.1457,
- "all_iou_tol0.1": 0.1182,
- "walls_iou_tol0.2": 0.2235,
- "all_iou_tol0.2": 0.1858,
- "walls_iou_tol0.3": 0.2698,
- "all_iou_tol0.3": 0.236,
- "walls_iou_tol0.5": 0.4061,
- "all_iou_tol0.5": 0.3976
+ "occupied_cells": 31872,
+ "free_cells": 407416,
+ "wall_cells_from_plan": 11131,
+ "shelf_cells_from_plan": 20741,
+ "walls_iou_tol0.05": 0.3377,
+ "walls_iou_tol0.1": 0.3452,
+ "walls_iou_tol0.15": 0.3453,
+ "walls_iou_tol0.2": 0.3465,
+ "walls_iou_tol0.3": 0.3468,
+ "all_iou_tol0.05": 0.7823,
+ "all_iou_tol0.1": 0.8397,
+ "all_iou_tol0.15": 0.8444,
+ "all_iou_tol0.2": 0.9005,
+ "all_iou_tol0.3": 0.9254
 }

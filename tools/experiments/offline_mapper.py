@@ -251,6 +251,41 @@ def render_map(ranges, angles, poses, out_dir, threshold=(2, 0.4)):
 
 
 
+
+def icp_refine(points, submap, pose, iters=12, max_corr=0.5, res=0.05):
+    """2-D point-to-point ICP refinement of `pose` against submap hits."""
+    from scipy.spatial import cKDTree
+    ys, xs = np.where(submap.hits > 0)
+    if len(xs) < 30:
+        return pose
+    tx = submap.center[0] - submap.size / 2 + (xs + 0.5) * res
+    ty = submap.center[1] - submap.size / 2 + (ys + 0.5) * res
+    target = np.stack([tx, ty], axis=1)
+    tree = cKDTree(target)
+    cur = pose.copy()
+    for _ in range(iters):
+        world = transform_points(points, cur)
+        dist, idx = tree.query(world, distance_upper_bound=max_corr)
+        ok = np.isfinite(dist)
+        if ok.sum() < 20:
+            break
+        src = points[ok]
+        dst = target[idx[ok]]
+        ms, md = src.mean(axis=0), dst.mean(axis=0)
+        Hm = (src - ms).T @ (dst - md)
+        U, S, Vt = np.linalg.svd(Hm)
+        R = Vt.T @ U.T
+        if np.linalg.det(R) < 0:
+            Vt[-1] *= -1
+            R = Vt.T @ U.T
+        t = md - R @ ms
+        th = math.atan2(R[1, 0], R[0, 0])
+        cur = np.array([t[0], t[1], th])
+        if np.hypot(t[0] - pose[0], t[1] - pose[1]) > 1.0:
+            return pose
+    return cur
+
+
 # ----- global map scan matching --------------------------------------------
 class GlobalMap:
     def __init__(self):
@@ -323,6 +358,7 @@ def run_global_mapping(points, poses, iterations=2):
                 match, score = csm_match(points[k], sub, poses[k],
                                          linear=lin, angular=ang)
                 if score > 1.25 * max(before, 1.0):
+                    match = icp_refine(points[k], sub, match)
                     poses[k] = match
                     matched += 1
             gmap.insert(points[k], poses[k])
