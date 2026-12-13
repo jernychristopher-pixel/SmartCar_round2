@@ -1,5 +1,15 @@
 # 任务 6 楼内路线（离线验证）
 
+> 2026-12-13 目录整理：仅保留核心航线；一次性/可再生成的调车路线已删除（需要时用
+> `tools/experiments/plan_clean_route.py` 或导航栈重新生成）。保留文件：
+> `coverage_route.csv`（全场覆盖参考路径）、`task6_cba.csv`（任务 6 分段路线）及
+> `test_c_door_center.csv`（C 门几何中心）、`test_b_delivery.csv`（B 送达点）、
+> `test_a_door.csv` / `test_a_door_out.csv`（A 门内外）、`test_back_to_c.csv`（回程）、
+> `test_astar_rpp.csv`（A*+RPP 回归）。
+>
+> 实跑补充（2026-12-11）：C 门对准几何中心 `(16.45,0.31)` 已稳定穿门；门内→B 送达点
+> `(18.0,8.3)`→A 门内 `(11.52,11.0)` 蠕行模式走通；A 门驶出仍待补 K 型掉头。
+
 任务 6 要求：C 栋 0.90 m 南门入楼 → 穿楼内走廊到 B 栋内部 `(18.0, 8.3)` 停靠 → A 栋 0.90 m 南门驶出。这里是在语义栅格上做的**离线通行性验证**，还没有在 Gazebo 里实跑。
 
 ## 结果
