@@ -28,7 +28,7 @@ def yaw(q):
 class ScanRecorder(Node):
     def __init__(self):
         super().__init__('scan_recorder')
-        self.declare_parameter('output', '/home/jerry/SmartCar/22round2-solution/maps/runs/scans.npz')
+        self.declare_parameter('output', '/home/jerry/SmartCar/22round2-solution/maps/recordings/scans.npz')
         self.declare_parameter('odom_frame', 'odom')
         self.declare_parameter('base_frame', 'base_footprint')
         self.buffer = tf2_ros.Buffer()

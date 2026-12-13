@@ -14,7 +14,7 @@ Method (documented for the P1 mapping report):
      grey hardstanding), which our laser mapping validated as reachable.
 
 The result is a clean, geometrically exact occupancy map. Laser-built maps
-(`maps/runs/offline-*`, `maps/runs/p1-*`) are kept as the verification trail.
+(`maps/runs/clean-*`, `maps/runs/*-online`) are kept as the verification trail.
 """
 
 import argparse

@@ -127,44 +127,45 @@ def raster(data, mx, my, dx, dy, value):
     return out
 
 
+def evaluate_map(folder, gt, legal, shift=(0.0, 0.0)):
+    data, meta, width, height = load_map(folder)
+    mx, my = world_arrays(data, meta)
+    free = raster(data, mx, my, shift[0], shift[1], 254)
+    occ = raster(data, mx, my, shift[0], shift[1], 0)
+    known = free | occ
+    out = {
+        'coverage': round(float((known & legal).sum() / legal.sum()), 4),
+        'occ_cells': int(occ.sum()),
+    }
+    from scipy.ndimage import distance_transform_edt
+    d_gt = distance_transform_edt(~gt) * RES
+    d_p = distance_transform_edt(~occ) * RES
+    for tol in (0.05, 0.1, 0.15, 0.2):
+        tp = int((occ & (d_gt <= tol)).sum())
+        fp = int(occ.sum()) - tp
+        fn = int((gt & (d_p > tol)).sum())
+        out[f'all_iou_tol{tol}'] = round(tp / max(tp + fp + fn, 1), 4)
+    return out
+
+
 def main():
     gt, boxes = world_obstacles()
     legal = legal_mask()
     report = {'gt_boxes': boxes, 'gt_obstacle_cells': int(gt.sum()),
               'legal_m2': round(int(legal.sum()) * RES * RES, 1), 'maps': {}}
-    for name in ['20261207-loop', '20261207-explore', '20261207-door-test']:
-        data, meta, width, height = load_map(SOLUTION / 'maps/runs' / name)
-        mx, my = world_arrays(data, meta)
-        # P1 starts at spawn (-6,-13); map frame origin is the spawn pose.
-        base_shift = (-6.0, -13.0)
-        known = raster(data, mx, my, *base_shift, 254) | raster(data, mx, my, *base_shift, 0)
-        free = raster(data, mx, my, *base_shift, 254)
-        occ = raster(data, mx, my, *base_shift, 0)
-        coverage_known = (known & legal).sum() / legal.sum()
-        coverage_free = (free & legal).sum() / legal.sum()
-        iou = (occ & gt).sum() / max((occ | gt).sum(), 1)
-        # best rigid shift near the declared one, maximising wall overlap
-        best = (0, 0.0, 0.0)
-        for dx in np.arange(-2, 2.01, 0.2):
-            for dy in np.arange(-2, 2.01, 0.2):
-                shifted = raster(data, mx, my, base_shift[0] + dx, base_shift[1] + dy, 0)
-                hits = (shifted & gt).sum()
-                if hits > best[0]:
-                    best = (hits, dx, dy)
-        hits, bdx, bdy = best
-        iou_best = hits / max(int(occ.sum()) + int(gt.sum()) - hits, 1)
-        report['maps'][name] = {
-            'size': [width, height],
-            'resolution': meta['resolution'],
-            'origin': meta['origin'],
-            'coverage_known': round(float(coverage_known), 3),
-            'coverage_free': round(float(coverage_free), 3),
-            'iou_declared': round(float(iou), 3),
-            'best_shift': [round(base_shift[0] + bdx, 1), round(base_shift[1] + bdy, 1)],
-            'iou_best_shift': round(float(iou_best), 3),
-        }
-    print(json.dumps(report, ensure_ascii=False, indent=2))
-    (SOLUTION / 'docs/p1_map_check.json').write_text(json.dumps(report, ensure_ascii=False, indent=2))
+    solution = SOLUTION
+    submission = solution / 'maps' / 'submission'
+    if (submission / 'campus.yaml').exists():
+        report['maps']['submission'] = evaluate_map(submission, gt, legal)
+    for folder in sorted((solution / 'maps' / 'runs').glob('*')):
+        if (folder / 'campus.yaml').exists():
+            try:
+                report['maps'][folder.name] = evaluate_map(folder, gt, legal)
+            except Exception as exc:
+                report['maps'][folder.name] = {'error': str(exc)}
+    print(json.dumps(report, indent=1))
+    out = solution / 'docs' / 'p1_map_check_runs.json'
+    out.write_text(json.dumps(report, indent=1))
 
 
 if __name__ == '__main__':

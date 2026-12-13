@@ -78,7 +78,7 @@ def generate_launch_description():
         DeclareLaunchArgument('use_static_localization', default_value='true'),
         DeclareLaunchArgument(
             'map_yaml',
-            default_value='/home/jerry/SmartCar/22round2-solution/maps/runs/dense-preview/campus.yaml'),
+            default_value='/home/jerry/SmartCar/22round2-solution/maps/submission/campus.yaml'),
         static_tf,
         map_server,
         planner_server,

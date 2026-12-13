@@ -15,3 +15,5 @@ __pycache__/
 
 # Local editor settings (absolute paths)
 /.vscode/
+
+tools/experiments/__pycache__/

@@ -56,7 +56,7 @@ def main():
     parser.add_argument('--route', default='maps/routes/clean_outer_run.csv')
     parser.add_argument('--csv', default='outputs/clean_outer_run.csv')
     parser.add_argument('--block-file', default='outputs/clean_blocks.txt')
-    parser.add_argument('--dense-pgm', default='maps/runs/offline-clean/campus.pgm')
+    parser.add_argument('--dense-pgm', default='')
     parser.add_argument('--speed', type=float, default=0.26)
     parser.add_argument('--guard', type=float, default=0.30)
     parser.add_argument('--max-attempts', type=int, default=30)

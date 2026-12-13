@@ -31,7 +31,7 @@
 └── README.md
 ```
 
-仓库外的实验工具与原始数据放在 `/home/jerry/SmartCar/22round2-lab/`：探索/回归脚本、路线文件、覆盖率统计与中间图，不参与比赛运行。交付地图仍在 `maps/runs/`。
+仓库外的实验工具与原始数据放在 `/home/jerry/SmartCar/22round2-lab/`：探索/回归脚本、路线文件、覆盖率统计与中间图，不参与比赛运行。交付地图在 `maps/`（结构见 `maps/README.md`；P1 提交图在 `maps/submission/`）。
 
 | 包 | 当前内容 | 后续工作 |
 |---|---|---|
@@ -85,7 +85,7 @@ ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args \
   -r cmd_vel:=/round2/cmd_vel -p speed:=0.20 -p turn:=0.32
 ```
 
-停车后保持建图运行，执行 `bash scripts/save_map.sh`，结果写入 `maps/runs/<时间戳>/campus.{pgm,yaml}`。保存成功只代表收到栅格；覆盖率、回环和窄门轮廓要另行检查。
+停车后保持建图运行，执行 `bash scripts/save_map.sh`，结果写入 `maps/runs/<时间戳>/campus.{pgm,yaml}`（整理后的精选目录见 `maps/README.md`）。保存成功只代表收到栅格；覆盖率、回环和窄门轮廓要另行检查。
 
 建图输入 `/scan` 与 `odom → base_footprint → lidar_link`，输出 `/map` 和 `map → odom`，分辨率 0.05 m。图像是雷达扫描高度的占据观测：行人会留下痕迹，地面低物和草地需要额外的感知与标注。
 
