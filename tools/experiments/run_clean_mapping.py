@@ -61,6 +61,7 @@ def main():
     parser.add_argument('--guard', type=float, default=0.30)
     parser.add_argument('--max-attempts', type=int, default=30)
     parser.add_argument('--waypoints', default='')
+    parser.add_argument('--slam', action='store_true')
     parser.add_argument('--block-rect', default='')
     args = parser.parse_args()
 
@@ -96,8 +97,9 @@ def main():
                       '--path', args.route, '--origin', '0', '0',
                       '--csv', csv_path, '--speed', str(args.speed),
                       '--lookahead', '0.70', '--guard', str(args.guard),
-                      '--timeout', '2400', '--truth', '--start-nearest',
+                      '--timeout', '2400', '--start-nearest',
                       '--stuck-seconds', '8']
+        follow_cmd += ['--slam'] if args.slam else ['--truth']
         if attempt > 0:
             # back away from the obstruction before replanning onwards
             back = [sys.executable, '-c',

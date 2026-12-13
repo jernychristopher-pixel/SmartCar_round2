@@ -12,6 +12,7 @@ Usage:
 """
 
 import argparse
+from pathlib import Path
 import csv
 import json
 import math
@@ -20,12 +21,17 @@ import signal
 import threading
 import time
 
+import numpy as np
 import rclpy
+from PIL import Image
 from gazebo_msgs.msg import ModelStates
 from geometry_msgs.msg import Twist
 from nav_msgs.msg import OccupancyGrid, Odometry
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
+import tf2_ros
+from rclpy.time import Time
+from rclpy.duration import Duration
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import LaserScan
 
@@ -38,7 +44,8 @@ def yaw_from_quaternion(q):
 class RouteFollower(Node):
     def __init__(self, path, origin, csv_path, speed, lookahead, guard=0.35,
                  timeout=420.0, truth=False, gates=None, start_nearest=False,
-                 stuck_seconds=8.0):
+                 stuck_seconds=8.0, slam=False, spawn=(-6.0, -13.0),
+                 lawn_guard=True):
         super().__init__('mapping_follow')
         raw = [(x - origin[0], y - origin[1]) for x, y in path]
         # Densify: pure pursuit needs points every ~10 cm, not just corners.
@@ -58,6 +65,14 @@ class RouteFollower(Node):
         self.in_gate = False
         self.truth = None
         self.use_truth = truth
+        self.use_slam = slam
+        self.spawn = spawn
+        self.lawn_guard = lawn_guard
+        self.lawn_hits = 0
+        self.lawn_masks = self.load_lawn_masks() if lawn_guard else None
+        if slam:
+            self.tf_buffer = tf2_ros.Buffer()
+            self.tf_listener = tf2_ros.TransformListener(self.tf_buffer, self)
         self.scan = None
         self.odom = None
         self.map = None
@@ -116,7 +131,50 @@ class RouteFollower(Node):
             self.truth = (pose.position.x, pose.position.y,
                           yaw_from_quaternion(pose.orientation))
 
+    def load_lawn_masks(self):
+        texture = Path('/home/jerry/SmartCar/22round2/src/gazebo/'
+                       'smart_car_description/worlds/my_ground_plane/materials/'
+                       'textures/campus_map.png')
+        bits = np.asarray(Image.open(texture).convert('RGB')).astype(int)
+        th, tw = bits.shape[:2]
+        res, x0, y0 = 0.05, -30.0, -20.0
+        w, h = 1200, 800
+        xs = x0 + (np.arange(w) + 0.5) * res
+        ys = y0 + (np.arange(h) + 0.5) * res
+        u = ((xs + 30.0) / 60.0 * tw).astype(int).clip(0, tw - 1)
+        v = ((1.0 - (ys + 20.0) / 40.0) * th).astype(int).clip(0, th - 1)
+        rgb = bits[v[:, None], u[None, :]]
+        r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+        green = (g > r + 15) & (g > b + 15) & (g > 60)
+        water = (b > r + 30) & (b > g + 20) & (b > 90)
+        from scipy.ndimage import binary_erosion
+        # only trigger when clearly inside the no-go area (avoid boundary false positives)
+        green = binary_erosion(green, iterations=3)
+        water = binary_erosion(water, iterations=2)
+        self.get_logger().info(
+            f'lawn guard armed: green {int(green.sum())} water {int(water.sum())}')
+        return green | water
+
+    def on_lawn(self, x, y):
+        if self.lawn_masks is None:
+            return False
+        i = int((x + 30.0) / 0.05)
+        j = int((y + 20.0) / 0.05)
+        if 0 <= j < self.lawn_masks.shape[0] and 0 <= i < self.lawn_masks.shape[1]:
+            return bool(self.lawn_masks[j, i])
+        return False
+
     def pose(self):
+        if self.use_slam:
+            try:
+                tf = self.tf_buffer.lookup_transform('map', 'base_footprint', Time(),
+                                                     timeout=Duration(seconds=0.1))
+                t = tf.transform
+                return (t.translation.x + self.spawn[0],
+                        t.translation.y + self.spawn[1],
+                        yaw_from_quaternion(t.rotation))
+            except Exception:
+                return None
         if self.use_truth:
             return self.truth
         if self.odom is None:
@@ -293,6 +351,10 @@ def main():
                         help='x,y,dx,dy door gate; dx,dy is the through direction')
     parser.add_argument('--start-nearest', action='store_true')
     parser.add_argument('--stuck-seconds', type=float, default=8.0)
+    parser.add_argument('--slam', action='store_true', help='use SLAM map TF instead of ground truth')
+    parser.add_argument('--no-lawn-guard', dest='lawn_guard', action='store_false',
+                        help='disable no-go (lawn/water) guard')
+    parser.add_argument('--spawn', nargs=2, type=float, default=[-6.0, -13.0])
     parser.add_argument('--truth', action='store_true',
                         help='track the Gazebo ground-truth pose (test harness only)')
     args = parser.parse_args()
